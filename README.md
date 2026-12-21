@@ -75,6 +75,26 @@ Or run everything in Docker (the app, MongoDB, Redis and RabbitMQ):
 JWT_SECRET=$(openssl rand -hex 32) docker compose --profile app up -d --build
 ```
 
+## Deploy to Vercel
+
+The repo includes `vercel.json` and `api/index.js`, which serve the built frontend as static files and run the Express API as a serverless function on the same domain.
+
+1. Create a free MongoDB Atlas cluster and allow network access from anywhere (`0.0.0.0/0`).
+2. Import the repo at [vercel.com/new](https://vercel.com/new) and keep the root directory as the project root. `vercel.json` sets the build.
+3. Add these environment variables in the Vercel project settings:
+
+| Variable | Required | |
+|---|---|---|
+| `MONGO_URL` | yes | Atlas connection string (`mongodb+srv://...`) |
+| `JWT_SECRET` | yes | Long random string (`openssl rand -hex 32`) |
+| `CRON_SECRET` | for reminders | Random string; Vercel Cron sends it to `/api/cron/reminders` |
+| `MONGO_DB` | no | Defaults to `taskflower` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | no | Without them, emails only appear in the function logs |
+| `REDIS_URL` | no | For example Upstash. Without it, reads go straight to MongoDB |
+| `RABBITMQ_URL` | no | Leave unset: there is no consumer on Vercel, so emails are sent in-process |
+
+On Vercel, interview reminders come from a daily cron job (08:00 UTC, see `vercel.json`) instead of the background worker. Each run emails about interviews in the next 24 hours. An interview added after that day's run and held before the next one doesn't get a reminder.
+
 ## API
 
 All endpoints are under `/api`. Everything except `auth` and `health` requires a session.
