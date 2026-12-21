@@ -8,6 +8,7 @@ import { requireAuth } from './lib/auth.js';
 import { cacheBackend } from './services/cache.js';
 import { queueStats } from './services/queue.js';
 import { mailConfigured } from './services/mailer.js';
+import { scanForReminders } from './services/reminders.js';
 import authRoutes from './routes/auth.js';
 import taskRoutes from './routes/tasks.js';
 import jobRoutes from './routes/jobs.js';
@@ -45,6 +46,22 @@ export function createApp() {
       services: { database, cache: cacheBackend(), mail: mailConfigured() ? 'smtp' : 'console', queue: queueStats() },
     });
   });
+
+  // Interview reminders triggered by a scheduler (Vercel Cron) instead of the
+  // in-process worker. Only enabled when CRON_SECRET is set; Vercel sends it
+  // as "Authorization: Bearer <CRON_SECRET>".
+  if (process.env.CRON_SECRET) {
+    app.get('/api/cron/reminders', async (req, res, next) => {
+      if (req.get('authorization') !== `Bearer ${process.env.CRON_SECRET}`) {
+        return res.status(401).json({ detail: 'Unauthorized' });
+      }
+      try {
+        res.json({ queued: await scanForReminders() });
+      } catch (err) {
+        next(err);
+      }
+    });
+  }
 
   app.use('/api/auth', authRoutes);
   app.use('/api/tasks', requireAuth, taskRoutes);
