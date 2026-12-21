@@ -1,0 +1,9 @@
+{
+  "name": "taskflower",
+  "private": true,
+  "type": "module",
+  "description": "Root package for the Vercel deployment: the api/ function imports the backend",
+  "scripts": {
+    "vercel-build": "npm run build --prefix frontend"
+  }
+}
