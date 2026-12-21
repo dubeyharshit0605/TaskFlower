@@ -157,7 +157,9 @@ export async function enqueue(type, payload) {
       console.warn('[queue] publish failed, running job in-process:', err.message);
     }
   }
-  runInline(job);
+  // Await the first attempt: on serverless hosts (Vercel) the process can be
+  // frozen as soon as the response is sent, so a fire-and-forget email would be lost.
+  await runInline(job);
 }
 
 export const queueStats = () => ({ backend: pubChannel ? 'rabbitmq' : 'in-process', queue: QUEUE, ...stats });
